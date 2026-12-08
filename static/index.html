@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-type="software" data-radius="sharp">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SA28S — Sistema de Comunicação Segura</title>
+  <meta name="description" content="Console de simulação de comunicação segura entre Alice e Bob com SHA-256, AES-256-GCM, RSA-2048 e Mini-PKI." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#mainContent">Ir para o conteúdo principal</a>
+
+  <!-- Barra superior empresarial: wordmark limpo, navegação por abas e utilitários -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="wordmark">
+        <span class="wordmark-code">SA28S</span>
+        <span class="wordmark-sep" aria-hidden="true">/</span>
+        <span class="wordmark-name">Comunicação Segura</span>
+      </div>
+
+      <nav class="primary-nav" aria-label="Navegação principal">
+        <button type="button" class="nav-tab active" data-view="console" aria-current="page">
+          Transmissão
+        </button>
+        <button type="button" class="nav-tab" data-view="pki">
+          Certificados e AC
+        </button>
+        <button type="button" class="nav-tab" data-view="audit">
+          Auditoria <span class="nav-count" id="navAuditCount">(0)</span>
+        </button>
+      </nav>
+    </div>
+
+    <div class="topbar-right">
+      <span class="ca-meta" title="Autoridade Certificadora Raiz ativa">
+        AC ativa: <strong id="caNameLabel">AC-UTFPR-SA28S</strong>
+      </span>
+      <span class="toolbar-sep" aria-hidden="true"></span>
+      <button type="button" class="btn btn-outline" id="btnResetPki" title="Gera novas chaves RSA-2048 para AC, Alice e Bob">
+        Regenerar chaves
+      </button>
+    </div>
+  </header>
+
+  <main id="mainContent" class="app-shell">
+    <!-- ================================================================
+         VIEW 1: CONSOLE DE TRANSMISSÃO (Split Assimétrico 400px | 1fr)
+         ================================================================ -->
+    <section class="view-console" id="viewConsole" aria-label="Console de transmissão segura">
+      <!-- Painel Esquerdo: Remetente -->
+      <aside class="rail-sender" aria-labelledby="senderHeading">
+        <div class="section-bar">
+          <div>
+            <h1 id="senderHeading" class="section-title">Remetente</h1>
+            <p class="section-sub">Preparação do envelope digital e assinatura</p>
+          </div>
+          <div class="segmented" role="group" aria-label="Sentido da comunicação">
+            <button type="button" class="seg-btn active" data-dir="Alice:Bob">Alice → Bob</button>
+            <button type="button" class="seg-btn" data-dir="Bob:Alice">Bob → Alice</button>
+          </div>
+        </div>
+
+        <dl class="inline-meta">
+          <div>
+            <dt>Certificado de origem</dt>
+            <dd class="mono" id="senderCertSerial">—</dd>
+          </div>
+          <div>
+            <dt>Certificado de destino</dt>
+            <dd class="mono" id="recipientCertSerial">—</dd>
+          </div>
+        </dl>
+
+        <div class="form-block">
+          <label class="field-label" for="messageInput">Mensagem em texto plano</label>
+          <textarea
+            id="messageInput"
+            rows="4"
+            placeholder="Digite aqui a mensagem confidencial a ser cifrada e assinada..."
+          >Olá Bob! Segue o relatório sigiloso de auditoria da SA28S. Favor confirmar o recebimento.</textarea>
+
+          <div class="preset-group">
+            <span class="preset-label">Preencher exemplo:</span>
+            <div class="preset-buttons">
+              <button type="button" class="btn btn-outline btn-xs" data-preset="Olá Bob! Segue o relatório sigiloso de auditoria da SA28S. Favor confirmar o recebimento.">Relatório SA28S</button>
+              <button type="button" class="btn btn-outline btn-xs" data-preset="Transferência autorizada #4821 no valor de R$ 1.250,00 para fornecedor homologado.">Financeiro</button>
+              <button type="button" class="btn btn-outline btn-xs" data-preset="Reunião de resposta a incidentes confirmada às 14h30 na sala 204.">Incidente</button>
+            </div>
+          </div>
+
+          <label class="checkbox-field">
+            <input type="checkbox" id="interceptToggle" checked />
+            <span>
+              <strong>Interceptar no canal inseguro (MitM)</strong>
+              <small>Pausa o pacote no canal para inspecionar ou simular adulterações antes da entrega.</small>
+            </span>
+          </label>
+
+          <button type="button" class="btn btn-primary btn-full" id="btnSend">
+            Cifrar, assinar e enviar
+          </button>
+        </div>
+
+        <!-- Especificação local gerada pelo remetente -->
+        <div class="sender-artifacts hidden" id="senderSummarySection">
+          <div class="subsection-head">
+            <h2>Artefatos gerados na origem</h2>
+            <span class="status-text status-ok">5 etapas OK</span>
+          </div>
+
+          <dl class="spec-dl">
+            <div class="spec-dl-row">
+              <dt>Chave efêmera AES-256</dt>
+              <dd class="mono break-all" id="summaryAesKey">—</dd>
+            </div>
+            <div class="spec-dl-row">
+              <dt>Nonce AES-GCM (96 bits)</dt>
+              <dd class="mono break-all" id="summaryNonce">—</dd>
+            </div>
+            <div class="spec-dl-row">
+              <dt>Hash SHA-256</dt>
+              <dd class="mono break-all" id="summaryHash">—</dd>
+            </div>
+          </dl>
+
+          <details class="flat-details">
+            <summary>Exibir as 5 etapas executadas no remetente</summary>
+            <ol class="sender-steps" id="senderStepsList"></ol>
+          </details>
+        </div>
+      </aside>
+
+      <!-- Workspace Principal: Canal Inseguro + Pipeline de Verificação -->
+      <div class="main-workbench">
+        <!-- Faixa Superior: Canal em Trânsito e MitM -->
+        <section class="workbench-band" aria-labelledby="channelHeading">
+          <div class="section-bar">
+            <div class="section-bar-title">
+              <h2 id="channelHeading" class="section-title">Canal inseguro e interceptação MitM</h2>
+              <span class="mono-id" id="packetIdBadge"></span>
+            </div>
+            <div class="section-bar-right">
+              <span class="status-text status-neutral" id="packetStatusText">Aguardando envio</span>
+              <div class="subtabs hidden" id="channelSubtabs" role="tablist">
+                <button type="button" class="subtab active" data-channel-tab="fields">Campos do envelope</button>
+                <button type="button" class="subtab" data-channel-tab="json">JSON bruto</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="empty-band" id="channelEmpty">
+            <p>Nenhum pacote em trânsito no momento.</p>
+            <span>Clique em <strong>Cifrar, assinar e enviar</strong> no painel esquerdo para gerar o envelope digital.</span>
+          </div>
+
+          <div class="hidden" id="channelActive">
+            <!-- Aviso plano de adulteração ativa -->
+            <div class="notice-strip notice-warn hidden" id="tamperBanner" role="status">
+              <div>
+                <strong id="tamperBannerTitle">Pacote adulterado em trânsito</strong>
+                <p id="tamperBannerDesc"></p>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" id="btnRestorePacket">Restaurar original</button>
+            </div>
+
+            <!-- Tabela estruturada de campos do envelope -->
+            <div id="channelFieldsView">
+              <table class="envelope-table">
+                <thead>
+                  <tr>
+                    <th>Artefato</th>
+                    <th>Mecanismo</th>
+                    <th>Valor transmitido</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr data-field="ciphertext_b64">
+                    <td class="col-name">Mensagem cifrada</td>
+                    <td class="col-algo mono">AES-256-GCM</td>
+                    <td class="col-val mono" id="pktCiphertext">—</td>
+                  </tr>
+                  <tr data-field="encrypted_aes_key_b64">
+                    <td class="col-name">Chave simétrica protegida</td>
+                    <td class="col-algo mono">RSA-2048-OAEP</td>
+                    <td class="col-val mono" id="pktEncryptedKey">—</td>
+                  </tr>
+                  <tr data-field="message_hash_sha256">
+                    <td class="col-name">Hash de integridade</td>
+                    <td class="col-algo mono">SHA-256</td>
+                    <td class="col-val mono" id="pktHash">—</td>
+                  </tr>
+                  <tr data-field="digital_signature_b64">
+                    <td class="col-name">Assinatura digital</td>
+                    <td class="col-algo mono">RSA-2048-PSS</td>
+                    <td class="col-val mono" id="pktSignature">—</td>
+                  </tr>
+                  <tr data-field="sender_certificate">
+                    <td class="col-name">Certificado digital</td>
+                    <td class="col-algo mono" id="pktCertTag">JSON · AC Raiz</td>
+                    <td class="col-val mono" id="pktCertSummary">—</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Editor JSON bruto ao vivo -->
+            <div id="channelJsonView" class="hidden">
+              <p class="field-hint">Altere qualquer campo abaixo manualmente (por exemplo, um caractere do hash ou da assinatura) e entregue o pacote para testar a detecção.</p>
+              <textarea id="packetJsonEditor" class="code-textarea" rows="12" spellcheck="false"></textarea>
+              <p class="field-error hidden" id="jsonEditorError"></p>
+            </div>
+
+            <!-- Matriz plana de ataques MitM -->
+            <div class="mitm-section">
+              <div class="subsection-head">
+                <h3>Simular ataque MitM no canal (clique para aplicar)</h3>
+                <button type="button" class="btn btn-outline btn-xs" id="btnRestoreSmall">Restaurar original</button>
+              </div>
+
+              <div class="attack-matrix" role="group" aria-label="Cenários de adulteração MitM">
+                <button type="button" class="attack-cell" data-attack="tamper_ciphertext">
+                  <div class="attack-cell-top">
+                    <strong>Adulterar texto cifrado</strong>
+                    <span class="attack-cue" aria-hidden="true">Aplicar →</span>
+                  </div>
+                  <span class="attack-sub">Falha etapa 3 · AES-GCM</span>
+                </button>
+                <button type="button" class="attack-cell" data-attack="tamper_hash">
+                  <div class="attack-cell-top">
+                    <strong>Adulterar hash SHA-256</strong>
+                    <span class="attack-cue" aria-hidden="true">Aplicar →</span>
+                  </div>
+                  <span class="attack-sub">Falha etapa 4 · Integridade</span>
+                </button>
+                <button type="button" class="attack-cell" data-attack="tamper_encrypted_key">
+                  <div class="attack-cell-top">
+                    <strong>Corromper chave AES</strong>
+                    <span class="attack-cue" aria-hidden="true">Aplicar →</span>
+                  </div>
+                  <span class="attack-sub">Falha etapa 2 · RSA-OAEP</span>
+                </button>
+                <button type="button" class="attack-cell" data-attack="tamper_signature">
+                  <div class="attack-cell-top">
+                    <strong>Adulterar assinatura</strong>
+                    <span class="attack-cue" aria-hidden="true">Aplicar →</span>
+                  </div>
+                  <span class="attack-sub">Falha etapa 5 · RSA-PSS</span>
+                </button>
+                <button type="button" class="attack-cell" data-attack="tamper_certificate_data">
+                  <div class="attack-cell-top">
+                    <strong>Trocar chave no certificado</strong>
+                    <span class="attack-cue" aria-hidden="true">Aplicar →</span>
+                  </div>
+                  <span class="attack-sub">Falha etapa 1 · Assinatura AC</span>
+                </button>
+                <button type="button" class="attack-cell" data-attack="tamper_certificate_signature">
+                  <div class="attack-cell-top">
+                    <strong>Corromper assinatura da AC</strong>
+                    <span class="attack-cue" aria-hidden="true">Aplicar →</span>
+                  </div>
+                  <span class="attack-sub">Falha etapa 1 · Certificado</span>
+                </button>
+                <button type="button" class="attack-cell" data-attack="expired_certificate">
+                  <div class="attack-cell-top">
+                    <strong>Usar certificado expirado</strong>
+                    <span class="attack-cue" aria-hidden="true">Aplicar →</span>
+                  </div>
+                  <span class="attack-sub">Falha etapa 1 · Validade</span>
+                </button>
+                <button type="button" class="attack-cell" data-attack="impostor_eve_valid_cert">
+                  <div class="attack-cell-top">
+                    <strong>Impostor Eve (cert. real)</strong>
+                    <span class="attack-cue" aria-hidden="true">Aplicar →</span>
+                  </div>
+                  <span class="attack-sub">Falha etapa 5 · Autenticidade</span>
+                </button>
+                <button type="button" class="attack-cell" data-attack="impostor_eve_fake_ca">
+                  <div class="attack-cell-top">
+                    <strong>Impostor Eve (AC falsa)</strong>
+                    <span class="attack-cue" aria-hidden="true">Aplicar →</span>
+                  </div>
+                  <span class="attack-sub">Falha etapa 1 · Emissor</span>
+                </button>
+              </div>
+
+              <div class="deliver-bar">
+                <span class="deliver-meta">Destinatário configurado: <strong id="deliverRecipientName">Bob</strong></span>
+                <button type="button" class="btn btn-accent" id="btnDeliver">
+                  Entregar pacote ao destinatário
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Faixa Inferior: Verificação no Destinatário -->
+        <section class="workbench-band workbench-band-verify" aria-labelledby="recipientHeading">
+          <div class="section-bar">
+            <div class="section-bar-title">
+              <h2 id="recipientHeading" class="section-title">Verificação no destinatário (<span id="recipientNameTitle">Bob</span>)</h2>
+            </div>
+            <span class="status-text status-neutral" id="verdictStatusText">Aguardando entrega</span>
+          </div>
+
+          <div class="empty-band" id="recipientEmpty">
+            <p>Nenhuma verificação executada ainda.</p>
+            <span>Ao entregar o pacote, o destinatário executa sequencialmente as 5 etapas de validação criptográfica.</span>
+          </div>
+
+          <div class="hidden" id="recipientResult">
+            <!-- Faixa de veredito + pilares tabulares -->
+            <div class="verdict-strip" id="verdictStrip">
+              <div class="verdict-headline">
+                <div>
+                  <strong id="verdictTitle">—</strong>
+                  <p id="verdictSubtitle"></p>
+                </div>
+                <span class="mono-id" id="verdictPacketId"></span>
+              </div>
+
+              <dl class="pillars-row">
+                <div class="pillar-col" id="pillarConfidentiality">
+                  <dt>Confidencialidade</dt>
+                  <dd>—</dd>
+                </div>
+                <div class="pillar-col" id="pillarIntegrity">
+                  <dt>Integridade</dt>
+                  <dd>—</dd>
+                </div>
+                <div class="pillar-col" id="pillarAuthenticity">
+                  <dt>Autenticidade</dt>
+                  <dd>—</dd>
+                </div>
+              </dl>
+            </div>
+
+            <!-- Mensagem descriptografada -->
+            <div class="decrypted-block hidden" id="decryptedBox">
+              <span class="decrypted-label">Mensagem descriptografada e verificada</span>
+              <p id="decryptedMessageText"></p>
+            </div>
+
+            <!-- Lista plana das 5 etapas -->
+            <div class="subsection-head pipeline-head">
+              <h3>Pipeline de verificação (5 etapas)</h3>
+              <span class="muted">Módulo Python responsável</span>
+            </div>
+
+            <ol class="check-list" id="pipelineList"></ol>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         VIEW 2: MINI-PKI, AUTORIDADE CERTIFICADORA E CERTIFICADOS JSON
+         ================================================================ -->
+    <section class="view-pki hidden" id="viewPki" aria-label="Certificados digitais e Autoridade Certificadora">
+      <aside class="pki-sidebar">
+        <div class="section-bar">
+          <div>
+            <h2 class="section-title">Infraestrutura PKI</h2>
+            <p class="section-sub">Selecione uma entidade para inspecionar</p>
+          </div>
+        </div>
+        <div class="entity-list" role="tablist" aria-label="Selecionar entidade PKI">
+          <button type="button" class="entity-item active" data-pki-tab="Alice">
+            <strong>Alice</strong>
+            <span class="mono-sub" id="pkiAliceSerial">CERT-ALICE-0001</span>
+          </button>
+          <button type="button" class="entity-item" data-pki-tab="Bob">
+            <strong>Bob</strong>
+            <span class="mono-sub" id="pkiBobSerial">CERT-BOB-0002</span>
+          </button>
+          <button type="button" class="entity-item" data-pki-tab="CA">
+            <strong>Autoridade Certificadora Raiz</strong>
+            <span class="mono-sub" id="pkiCaName">AC-UTFPR-SA28S</span>
+          </button>
+        </div>
+      </aside>
+
+      <div class="pki-inspector">
+        <div class="section-bar">
+          <div>
+            <h2 class="section-title" id="pkiInspectorTitle">Certificado digital — Alice</h2>
+            <p class="section-sub" id="pkiInspectorSub">Documento JSON assinado criptograficamente pela AC Raiz</p>
+          </div>
+          <div class="inspector-actions">
+            <button type="button" class="btn btn-outline" id="btnCopyPkiJson">Copiar JSON</button>
+            <button type="button" class="btn btn-primary" id="btnDownloadPkiJson">Baixar .json</button>
+          </div>
+        </div>
+
+        <dl class="pki-meta-grid" id="pkiMetaGrid"></dl>
+
+        <div class="code-frame">
+          <div class="code-frame-bar">
+            <span class="mono-id" id="pkiFileLabel">certificado_alice.json</span>
+            <span class="mono-sub">UTF-8 · JSON canônico</span>
+          </div>
+          <pre class="code-viewer" id="pkiJsonViewer"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         VIEW 3: AUDITORIA E CAIXAS DE ENTRADA VERIFICADAS
+         ================================================================ -->
+    <section class="view-audit hidden" id="viewAudit" aria-label="Histórico de auditoria e mensagens recebidas">
+      <div class="audit-band">
+        <div class="section-bar">
+          <div>
+            <h2 class="section-title">Histórico de auditoria</h2>
+            <p class="section-sub">Registro cronológico de entregas válidas e tentativas de violação bloqueadas</p>
+          </div>
+          <span class="deliver-meta">Total de eventos: <strong id="auditCount">0</strong></span>
+        </div>
+
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Hora</th>
+                <th>Pacote</th>
+                <th>Fluxo</th>
+                <th>Cenário</th>
+                <th>Veredito</th>
+                <th>Diagnóstico</th>
+              </tr>
+            </thead>
+            <tbody id="auditTableBody">
+              <tr>
+                <td colspan="6" class="table-empty">Nenhuma entrega registrada até o momento.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="inboxes-split">
+        <div class="inbox-pane">
+          <div class="subsection-head">
+            <h3>Caixa de entrada verificada — Alice</h3>
+            <span class="mono-sub" id="aliceInboxCount">0 mensagens</span>
+          </div>
+          <div id="aliceInboxList" class="inbox-rows">
+            <p class="empty-inline">Nenhuma mensagem verificada recebida por Alice.</p>
+          </div>
+        </div>
+
+        <div class="inbox-pane">
+          <div class="subsection-head">
+            <h3>Caixa de entrada verificada — Bob</h3>
+            <span class="mono-sub" id="bobInboxCount">0 mensagens</span>
+          </div>
+          <div id="bobInboxList" class="inbox-rows">
+            <p class="empty-inline">Nenhuma mensagem verificada recebida por Bob.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
