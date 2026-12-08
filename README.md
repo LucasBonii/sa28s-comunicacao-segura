@@ -2,7 +2,8 @@
 
 **Disciplina:** SA28S — Segurança e Auditoria em Sistemas  
 **Instituição:** Universidade Tecnológica Federal do Paraná (UTFPR — Campus Dois Vizinhos)  
-**Professor:** Erinaldo Pereira  
+**Professor:** Erinaldo Pereira
+**Aluno:** Lucas Bonissoni
 
 Aplicação web interativa em **Python (FastAPI + `cryptography`)** que simula a troca segura de mensagens bidirecional entre **Alice** e **Bob**, com **Mini-PKI (AC Raiz + Certificados JSON)** e **Simulador de Ataques MitM (Mallory/Eve)**.
 
