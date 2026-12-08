@@ -42,8 +42,3 @@ Documentação automática da API (Swagger): **http://127.0.0.1:8000/docs**
 .\.venv\Scripts\python.exe -m pytest -v
 ```
 
----
-
-## Roteiro para Gravação do Vídeo
-
-O roteiro completo de apresentação (com falas sugeridas, ordem exata de cliques na interface e mapeamento dos arquivos Python para mostrar no editor) está pronto para impressão/leitura no arquivo **`Roteiro_Apresentacao_TP2_SA28S.pdf`** na raiz do projeto.
